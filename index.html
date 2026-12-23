@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peng–Robinson isotherms</title>
+<meta name="description" content="Interactive Peng–Robinson equation of state: p–V isotherms, roots, stable state and properties of pure fluids.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#eceff4);--soft:light-dark(#505766,#a7afbd);--line:light-dark(#d5d9e0,#343b47);--field:light-dark(#0b4f8a,#0b3a63);--cold:light-dark(#0b4f8a,#6fb2ec);--hot:light-dark(#c1121f,#ff7a80);--dome:light-dark(#e3eef8,#17273a);--pick:light-dark(#edf3f9,#1a2432)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h2{font-weight:600;line-height:1.1;margin:0}h2{font-size:25px}p{margin:0;max-width:68ch}
+button,input,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:6px 12px}
+button{cursor:pointer}button:hover{border-color:currentColor}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+i{font-style:italic}sub,sup{line-height:0}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--field);color:#fff}
+header .w{display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end;justify-content:space-between;padding-block:20px}
+header h1{font-size:clamp(28px,4vw,40px)}
+header label{font-size:15px;display:grid;gap:4px}
+header select{color:#10131a;background:#fff;min-width:230px;border-color:#fff}
+#consts{font-size:15px;padding-block:10px;border-bottom:1px solid var(--line)}
+#consts .w{display:flex;flex-wrap:wrap;gap:4px 26px;align-items:center}
+#consts span{white-space:nowrap}
+#own{display:flex;flex-wrap:wrap;gap:10px 16px}#own[hidden]{display:none}
+#own label{display:flex;align-items:center;gap:8px}#own input{width:100px}
+</style>
+<header><div class="w">
+  <h1>Peng–Robinson isotherms</h1>
+  <label for="mol">Molecule<select id="mol"></select></label>
+</div></header>
+<div id="consts"><div class="w">
+  <div id="own" hidden>
+    <label for="oT"><span><i>T</i><sub>c</sub> / K</span><input id="oT" inputmode="decimal"></label>
+    <label for="oP"><span><i>p</i><sub>c</sub> / bar</span><input id="oP" inputmode="decimal"></label>
+    <label for="oW"><span><i>ω</i></span><input id="oW" inputmode="decimal"></label>
+    <label for="oM"><span><i>M</i> / g/mol</span><input id="oM" inputmode="decimal"></label>
+  </div>
+  <div id="cv" style="display:contents"></div>
+</div></div>
+
+<style>
+#main{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:20px 36px;padding-block:20px 36px}
+@media(max-width:960px){#main{grid-template-columns:minmax(0,1fr)}}
+#pv{display:block;width:100%;height:clamp(360px,62vh,600px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}#pv.move{cursor:grabbing}
+svg text{font-family:Literata,Georgia,serif;fill:var(--ink);font-size:13.5px}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:15px}
+.bar label{display:flex;gap:8px;align-items:center;min-height:44px}
+.bar select{padding-block:4px}
+input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:var(--cold)}
+.fig{position:relative}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13.5px;line-height:1.4;padding:6px 10px;border-radius:4px;white-space:nowrap;display:none;z-index:2}
+.side{display:grid;gap:22px;align-content:start}
+.ctl .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ctl label{font-weight:600}.ctl .row span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ctl .row input{width:112px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var(--cold);margin:0}
+.ctl .bar{gap:8px;justify-content:space-between}.ctl small{color:var(--soft);font-size:14px}
+#fam{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.chip button{border:0;border-radius:0;padding:6px 10px;font-variant-numeric:tabular-nums}
+.chip button+button{padding:6px 10px 6px 4px;color:var(--soft)}
+.chip::before{content:"";width:5px;background:var(--k)}
+.chip.on,.chip.on button{background:var(--ink);color:var(--bg)}
+#verdict{border-top:3px solid var(--ink);padding-top:12px}#verdict b{display:block;font-size:25px;line-height:1.15;margin-bottom:6px}
+</style>
+<main class="w" id="main">
+  <section aria-label="p–V diagram">
+    <div class="bar">
+      <label for="yax">Pressure axis<select id="yax"><option value="lin">linear</option><option value="log">logarithmic</option></select></label>
+      <label for="loops"><input type="checkbox" id="loops" checked>EOS loops on every isotherm</label>
+      <label for="dome"><input type="checkbox" id="dome" checked>Two-phase region</label>
+      <button id="home">Reset view</button>
+    </div>
+    <div class="fig"><svg id="pv" tabindex="0" role="img" aria-label="Pressure against molar volume with isotherms"></svg><div id="tip"></div></div>
+    <div class="bar" id="key" style="font-size:14px;color:var(--soft)"></div>
+  </section>
+  <section class="side" aria-label="Controls and result">
+    <div class="ctl">
+      <div class="row"><label for="tn">Temperature</label><span><input id="tn" inputmode="decimal"> K</span></div>
+      <input type="range" id="tr" min="0.5" max="2.5" step="0.001" aria-label="Temperature slider">
+      <div class="bar"><small id="ti"></small><button id="keep">Keep this isotherm</button></div>
+      <div id="fam" aria-label="Isotherms on the diagram"></div>
+    </div>
+    <div class="ctl">
+      <div class="row"><label for="pn">Pressure</label><span><input id="pn" inputmode="decimal"> bar</span></div>
+      <input type="range" id="pr" min="-2.3" max="0.7" step="0.002" aria-label="Pressure slider">
+      <div class="bar"><small id="pi"></small><button id="sat">Set to vapour pressure</button></div>
+    </div>
+    <div id="verdict" aria-live="polite"><b id="vh"></b><p id="vt"></p></div>
+  </section>
+</main>
+
+<style>
+#sol{background:var(--dome);padding-block:32px}
+#sol .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+#sol .g{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px 40px}
+@media(max-width:900px){#sol .g{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15.5px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child{text-align:left;font-weight:400;padding-left:0;white-space:normal}
+thead th{font-weight:600;vertical-align:bottom;border-bottom:2px solid var(--ink)}
+thead small{display:block;font-weight:400;font-size:14px}
+td.s,th.s{background:var(--ink);color:var(--bg)}
+#gz{display:block;width:100%;height:330px}
+.unit{color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px}.unit{display:block}}
+#sol p{font-size:15px;margin-top:10px}#sol mtd:last-child{text-align:left}#sol h3{font-size:18px;margin:14px 0 0}
+</style>
+<section id="sol"><div class="w">
+  <div class="top"><h2 id="sh"></h2><button id="copy">Copy table</button></div>
+  <div class="g">
+    <div><div class="scroll"><table id="tab"></table></div><p id="note"></p></div>
+    <div><svg id="gz" role="img" aria-label="Cubic polynomial g of z with its roots"></svg>
+    <h3>What <i>g</i>(<i>z</i>) is</h3>
+    <p>Putting <i>V</i> = <i>zRT</i>/<i>p</i> into the Peng–Robinson equation and clearing the fractions gives a cubic in the compressibility factor <i>z</i>:</p>
+    <div class="scroll"><math display="block"><mtable columnalign="right center left"><mtr><mtd><mi>g</mi><mo>(</mo><mi>z</mi><mo>)</mo></mtd><mtd><mo>=</mo></mtd><mtd><msup><mi>z</mi><mn>3</mn></msup><mo>−</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>B</mi><mo>)</mo><msup><mi>z</mi><mn>2</mn></msup></mtd></mtr><mtr><mtd></mtd><mtd><mo>+</mo></mtd><mtd><mo>(</mo><mi>A</mi><mo>−</mo><mn>2</mn><mi>B</mi><mo>−</mo><mn>3</mn><msup><mi>B</mi><mn>2</mn></msup><mo>)</mo><mi>z</mi></mtd></mtr><mtr><mtd></mtd><mtd><mo>−</mo></mtd><mtd><mo>(</mo><mi>A</mi><mi>B</mi><mo>−</mo><msup><mi>B</mi><mn>2</mn></msup><mo>−</mo><msup><mi>B</mi><mn>3</mn></msup><mo>)</mo></mtd></mtr></mtable></math>
+    <math display="block"><mi>A</mi><mo>=</mo><mfrac><mrow><mi>a</mi><mi>α</mi><mi>p</mi></mrow><msup><mrow><mo>(</mo><mi>R</mi><mi>T</mi><mo>)</mo></mrow><mn>2</mn></msup></mfrac><mo>,</mo><mspace width="1.2em"/><mi>B</mi><mo>=</mo><mfrac><mrow><mi>b</mi><mi>p</mi></mrow><mrow><mi>R</mi><mi>T</mi></mrow></mfrac></math></div>
+    <p><i>A</i> measures the attraction between molecules and <i>B</i> their own volume. <span id="abv"></span></p>
+    <p>The equation of state is satisfied where <i>g</i>(<i>z</i>) = 0, so each crossing of the zero line is one solution, with <i>V</i> = <i>zRT</i>/<i>p</i>. With three crossings, the smallest <i>z</i> is the liquid and the largest the vapour. Only roots with <i>z</i> &gt; <i>B</i> count, because <i>V</i> must exceed <i>b</i>.</p>
+    <p>For an ideal gas <i>A</i> = <i>B</i> = 0, and the cubic reduces to <i>z</i><sup>2</sup>(<i>z</i> − 1) = 0, giving <i>z</i>&nbsp;=&nbsp;1.</p></div>
+  </div>
+</div></section>
+
+<style>
+#how{padding-block:32px 48px}
+#how .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:24px 44px;margin-top:16px}
+#how h3{font-size:18px;margin:0 0 6px}
+math{font-size:1.08em}math[display=block]{margin:10px 0;text-align:left}
+#how p+p{margin-top:8px}
+#kw{display:block;width:100%;height:250px;margin-block:8px}
+</style>
+<section id="how"><div class="w">
+  <h2>How the numbers are found</h2>
+  <div class="g">
+    <div><h3>Equation of state</h3>
+      <div class="scroll"><math display="block"><mi>p</mi><mo>=</mo><mfrac><mrow><mi>R</mi><mi>T</mi></mrow><mrow><mi>V</mi><mo>−</mo><mi>b</mi></mrow></mfrac><mo>−</mo><mfrac><mrow><mi>a</mi><mi>α</mi></mrow><mrow><mi>V</mi><mo>(</mo><mi>V</mi><mo>+</mo><mi>b</mi><mo>)</mo><mo>+</mo><mi>b</mi><mo>(</mo><mi>V</mi><mo>−</mo><mi>b</mi><mo>)</mo></mrow></mfrac></math>
+      <math display="block"><mi>α</mi><mo>=</mo><msup><mrow><mo>[</mo><mn>1</mn><mo>+</mo><mi>κ</mi><mo>(</mo><mn>1</mn><mo>−</mo><msqrt><mrow><mi>T</mi><mo>/</mo><msub><mi>T</mi><mi>c</mi></msub></mrow></msqrt><mo>)</mo><mo>]</mo></mrow><mn>2</mn></msup></math></div>
+      <p id="par"></p></div>
+    <div><h3>How <i>κ</i> depends on the acentric factor <i>ω</i></h3>
+      <div class="scroll"><math display="block"><mi>κ</mi><mo>=</mo><mn>0.37464</mn><mo>+</mo><mn>1.54226</mn><mi>ω</mi><mo>−</mo><mn>0.26992</mn><msup><mi>ω</mi><mn>2</mn></msup></math></div>
+      <p id="kap"></p>
+      <svg id="kw" role="img" aria-label="Kappa against acentric factor, with every listed molecule marked"></svg>
+      <p>A larger <i>ω</i> (longer or less spherical molecules) gives a larger <i>κ</i>, so <i>α</i> and the attraction term rise more steeply as <i>T</i> falls below <i>T</i><sub>c</sub>. At <i>T</i><sub>c</sub>, <i>α</i> = 1 for every fluid.</p></div>
+    <div><h3>Which root is stable</h3>
+      <p>At fixed <i>T</i> and <i>p</i> the stable state has the lowest molar Gibbs energy, which for a pure fluid means the lowest fugacity.</p>
+      <p>The other outer root is metastable: superheated liquid or subcooled vapour. The middle root has (∂<i>p</i>/∂<i>V</i>)<sub><i>T</i></sub> &gt; 0 and is mechanically unstable, so it cannot exist. It always has the highest fugacity of the three.</p>
+      <p><i>p</i><sub>vap</sub>(<i>T</i>) is the pressure at which the liquid and vapour roots have equal fugacity. There both phases coexist along the horizontal tie line.</p></div>
+    <div><h3>Where to trust it</h3>
+      <p>The list holds non-polar and weakly polar fluids, for which this equation works well. Expect liquid densities to be off by several per cent, and more near the critical point.</p>
+      <p>Water, alcohols and acids are left out because of hydrogen bonding, and helium because of quantum effects. Those also affect hydrogen and, more weakly, neon near their critical points, so use hydrogen only well above <i>T</i><sub>c</sub>.</p>
+      <p>Critical constants: Sandler, Table 6.6-1.</p></div>
+  </div>
+</div></section>
+
+<script id="engine">
+// Port of preos_pure_2019_v3.py (T. Griffin, FHNW). Units as there: bar, K, m3/mol.
+const R = 8.314e-5, RJ = 8.314, S2 = Math.SQRT2;
+function molecule(Tc, Pc, omega, M) {
+  return {Tc, Pc, omega, M, a: 0.457235 * R**2 * Tc**2 / Pc, b: 0.0777961 * R * Tc / Pc,
+    kappa: 0.37464 + 1.54226 * omega - 0.26992 * omega**2};
+}
+const alpha = (m, T) => (1 + m.kappa * (1 - Math.sqrt(T / m.Tc)))**2;
+const pOf = (m, T, V) => R * T / (V - m.b) - m.a * alpha(m, T) / (V * (V + m.b) + m.b * (V - m.b));
+const dpdV = (m, T, V) => -R * T / (V - m.b)**2 + 2 * m.a * alpha(m, T) * (V + m.b) / (V * V + 2 * m.b * V - m.b**2)**2;
+const AB = (m, T, P) => [m.a * alpha(m, T) * P / R**2 / T**2, m.b * P / R / T];
+function g(m, z, T, P) {
+  const [A, B] = AB(m, T, P);
+  return z**3 - (1 - B) * z**2 + (A - 2*B - 3*B**2) * z - (A*B - B**2 - B**3);
+}
+// Real roots of the cubic with z > B (a root below B would mean V < b, which has no physical meaning)
+function zRoots(m, T, P) {
+  const [A, B] = AB(m, T, P), c2 = B - 1, c1 = A - 2*B - 3*B*B, c0 = -(A*B - B*B - B**3);
+  const q = (c2*c2 - 3*c1) / 9, r = (2*c2**3 - 9*c2*c1 + 27*c0) / 54;
+  let z;
+  if (r*r < q**3) {
+    const t = Math.acos(r / Math.sqrt(q**3)), s = -2 * Math.sqrt(q);
+    z = [0, 1, -1].map(k => s * Math.cos((t + 2*Math.PI*k) / 3) - c2 / 3);
+  } else {
+    const e = -Math.sign(r || 1) * Math.cbrt(Math.abs(r) + Math.sqrt(Math.max(0, r*r - q**3)));
+    z = [e + (e ? q / e : 0) - c2 / 3];
+  }
+  z = z.map(x => {
+    for (let i = 0; i < 30; i++) {
+      const d = 3*x*x + 2*c2*x + c1; if (!d) break;
+      const h = (((x + c2)*x + c1)*x + c0) / d; if (!isFinite(h) || Math.abs(h) > 0.1) break;
+      x -= h; if (Math.abs(h) < 1e-15 * Math.abs(x)) break;
+    }
+    return x;
+  });
+  return z.filter(x => x > B).sort((x, y) => x - y);
+}
+function lnPhi(m, T, P, z) {
+  const [A, B] = AB(m, T, P);
+  return z - 1 - Math.log(z - B) - A / Math.sqrt(8) / B * Math.log((z + (1 + S2)*B) / (z + (1 - S2)*B));
+}
+function state(m, T, P, z) {
+  const [, B] = AB(m, T, P), al = alpha(m, T), phi = Math.exp(lnPhi(m, T, P, z));
+  const aT = m.a * al, dadT = -m.a * m.kappa * Math.sqrt(al / (T * m.Tc));
+  const L = Math.log((z + (1 + S2)*B) / (z + (1 - S2)*B)), k = 1e5; // bar m3 -> J
+  return {z, V: z*R*T/P, rho: P/(R*T*z), phi, f: phi*P,
+    dH: RJ*T*(z - 1) + k*(T*dadT - aT) / (2*S2*m.b) * L,
+    dS: RJ*Math.log(z - B) + k*dadT / (2*S2*m.b) * L};
+}
+// Volumes where dp/dV = 0 (limits of mechanical stability)
+function spinodal(m, T) {
+  if (T >= m.Tc) return null;
+  const v = [], n = 3000, lo = Math.log(1.02), hi = Math.log(3000);
+  let V0 = m.b * 1.02, s0 = dpdV(m, T, V0);
+  for (let i = 1; i <= n && v.length < 2; i++) {
+    const V1 = m.b * Math.exp(lo + (hi - lo) * i / n), s1 = dpdV(m, T, V1);
+    if (s0 * s1 < 0) { let a = V0, c = V1;
+      for (let j = 0; j < 60; j++) { const h = (a + c) / 2; dpdV(m, T, h) * s0 > 0 ? a = h : c = h; }
+      v.push((a + c) / 2); }
+    V0 = V1; s0 = s1;
+  }
+  return v.length === 2 ? v : null;
+}
+// Pressure of equal liquid and vapour fugacity, bracketed between the spinodal pressures
+function pVap(m, T) {
+  const sp = spinodal(m, T); if (!sp) return null;
+  let lo = Math.log(Math.max(pOf(m, T, sp[0]), 1e-12 * m.Pc)), hi = Math.log(pOf(m, T, sp[1]));
+  for (let i = 0; i < 80; i++) {
+    const h = (lo + hi) / 2, P = Math.exp(h), z = zRoots(m, T, P);
+    if (z.length < 2) return null;
+    lnPhi(m, T, P, z[0]) > lnPhi(m, T, P, z[z.length - 1]) ? lo = h : hi = h;
+  }
+  const P = Math.exp((lo + hi) / 2), z = zRoots(m, T, P);
+  return {P, VL: z[0]*R*T/P, VV: z[z.length - 1]*R*T/P};
+}
+// All solutions at T, P, each with a phase name and a verdict
+function solve(m, T, P) {
+  let z = zRoots(m, T, P);
+  const sat = pVap(m, T);
+  if (!sat && z.length > 1) z = [z.reduce((a, c) => lnPhi(m, T, P, a) < lnPhi(m, T, P, c) ? a : c)];
+  const s = z.map(x => state(m, T, P, x));
+  if (s.length === 3) {
+    const [l, u, v] = s; l.phase = 'Liquid'; u.phase = 'Middle root'; v.phase = 'Vapour'; u.v = 'Unstable';
+    const d = Math.log(l.f / v.f);
+    if (Math.abs(d) < 1e-3) l.v = v.v = 'Coexisting';
+    else { l.v = d < 0 ? 'Stable' : 'Metastable'; v.v = d < 0 ? 'Metastable' : 'Stable'; }
+  } else {
+    s[0].v = 'Stable';
+    s[0].phase = sat ? (P > sat.P ? 'Liquid' : 'Vapour')
+      : Math.abs(T/m.Tc - 1) < 1e-6 && Math.abs(P/m.Pc - 1) < 1e-3 ? 'Critical point'
+      : T >= m.Tc && P >= m.Pc ? 'Supercritical fluid' : T >= m.Tc ? 'Gas' : 'Fluid';
+  }
+  return {s, sat};
+}
+</script>
+<script type="module">
+{
+// name, Tc/K, pc/bar, omega, M : Sandler Table 6.6-1
+const DB = {
+ 'Air gases and noble gases':[['Oxygen, O₂',154.6,50.46,.021,31.999],['Nitrogen, N₂',126.2,33.94,.040,28.013],['Argon, Ar',150.8,48.74,-.004,39.948],['Neon, Ne',44.4,27.56,0,20.183],['Xenon, Xe',289.7,58.36,.002,131.300]],
+ 'Other gases':[['Hydrogen, H₂',33.2,12.97,-.22,2.016],['Carbon dioxide, CO₂',304.2,73.76,.225,44.010],['Carbon monoxide, CO',132.9,34.96,.049,28.010],['Hydrogen sulfide, H₂S',373.2,89.42,.100,34.080],['Sulfur dioxide, SO₂',430.8,78.83,.251,64.063]],
+ 'Alkanes':[['Methane, CH₄',190.6,46.00,.008,16.043],['Ethane, C₂H₆',305.4,48.84,.098,30.070],['Propane, C₃H₈',369.8,42.46,.152,44.097],['n-Butane, C₄H₁₀',425.2,38.00,.193,58.124],['Isobutane, C₄H₁₀',408.1,36.48,.176,58.124],['n-Pentane, C₅H₁₂',469.6,33.74,.251,72.151],['Isopentane, C₅H₁₂',460.4,33.84,.227,72.151],['n-Hexane, C₆H₁₄',507.4,29.69,.296,86.178],['n-Heptane, C₇H₁₆',540.2,27.36,.351,100.205],['n-Octane, C₈H₁₈',568.8,24.82,.394,114.232],['n-Decane, C₁₀H₂₂',617.6,21.08,.490,142.286],['n-Dodecane, C₁₂H₂₆',658.3,18.24,.562,170.340]],
+ 'Alkenes, alkynes and aromatics':[['Acetylene, C₂H₂',308.3,61.40,.184,26.038],['Ethylene, C₂H₄',282.4,50.36,.085,28.054],['Propylene, C₃H₆',365.0,46.20,.148,42.081],['1-Butene, C₄H₈',419.6,40.23,.187,56.108],['Benzene, C₆H₆',562.1,48.94,.212,78.114],['Toluene, C₇H₈',591.7,41.13,.257,92.141]],
+ 'Refrigerants':[['R12, CCl₂F₂',385.0,41.24,.176,120.914],['R134a, CH₂FCF₃',374.23,40.60,.332,102.03]]};
+const all = Object.values(DB).flat(), $ = id => document.getElementById(id);
+$('mol').innerHTML = Object.entries(DB).map(([k, l]) => `<optgroup label="${k}">${l.map(x => `<option value="${x[0]}">${x[0]}</option>`).join('')}</optgroup>`).join('') + '<option value="own">Own values (Tc, pc, ω)</option>';
+
+const rec = () => all.find(x => x[0] === S.mol);
+let S = {mol: 'n-Butane, C₄H₁₀', own: [425.2, 38, .193, 58.124], fam: [.85, .94, 1, 1.08, 1.2], tr: .94, P: null, ax: 'lin', loops: true, dome: true, view: null};
+let m, T, res, hit = null;
+const fmt = (x, n = 4) => { if (x == null || !isFinite(x)) return '–'; if (x === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  if (e < -4 || e > 6) { const [a, c] = x.toExponential(n - 1).split('e'); return `${a.replace('-', '−')} × 10<sup>${c.replace('+', '').replace('-', '−')}</sup>`; }
+  return x.toFixed(Math.max(0, n - 1 - e)).replace('-', '−'); };
+const raw = (x, n = 5) => String(+x.toPrecision(n));
+const parse = s => { const v = parseFloat(s.trim().replace('−', '-').replace(',', '.')); return isFinite(v) ? v : null; };
+const tOf = r => r === 1 ? m.Tc : Math.round(r * m.Tc * 100) / 100;
+const tidy = () => { const f = r => r === 1 || Math.round(r * m.Tc) === m.Tc ? 1 : Math.round(r * m.Tc) / m.Tc; S.fam = S.fam.map(f); S.tr = f(S.tr); };
+const kOf = t => t === m.Tc ? 'var(--ink)' : t < m.Tc ? 'var(--cold)' : 'var(--hot)';
+const name = () => S.mol === 'own' ? 'Own fluid' : S.mol.split(',')[0];
+
+function calc() {
+  const c = S.mol === 'own' ? S.own : rec().slice(1);
+  m = molecule(...c); T = tOf(S.tr);
+  if (S.P == null) S.P = 18;
+  res = solve(m, T, S.P);
+}
+
+/* ---------- p–V diagram ---------- */
+let sc; // scales kept for the pointer
+const EL = (t, a, c = '') => `<${t} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}>${c}</${t}>`;
+function ticksLin(a, b, n) { const s0 = (b - a) / n, p = 10 ** Math.floor(Math.log10(s0)), s = [1, 2, 5, 10].map(k => k * p).find(k => k >= s0), o = []; for (let x = Math.ceil(a / s) * s; x <= b * 1.0001; x += s) o.push(+x.toPrecision(10)); return o; }
+function ticksLog(a, b) { const o = []; for (let e = Math.floor(Math.log10(a)); e <= Math.log10(b); e++) for (const k of [1, 2, 5]) { const x = k * 10 ** e; if (x >= a * .999 && x <= b * 1.001) o.push(+x.toPrecision(3)); } return o; }
+function drawPV() {
+  const el = $('pv'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const u = R * m.Tc / m.Pc, log = S.ax === 'log', small = W < 520;
+  const mg = {l: 54, r: 14, t: 12, b: 48}, P = S.P;
+  let Vmax = Math.max(15 * u, ...res.s.map(s => s.V * 1.35)), Vmin = .082 * u;
+  let pmax = Math.max(1.75 * m.Pc, P * 1.12), pmin = log ? Math.min(.02 * m.Pc, P * .6, res.sat ? res.sat.P * .6 : 1e9) : 0;
+  const auto = [Math.log(Vmin / u), Math.log(Vmax / u), ...[pmin, pmax].map(p => log ? Math.log(p / m.Pc) : p / m.Pc)];
+  const vw = S.view || auto, un = y => (log ? Math.exp(y) : y) * m.Pc;
+  Vmin = u * Math.exp(vw[0]); Vmax = u * Math.exp(vw[1]); pmin = un(vw[2]); pmax = un(vw[3]);
+  $('home').disabled = !S.view; $('home').style.opacity = S.view ? 1 : .45;
+  const lx = Math.log(Vmin), wx = Math.log(Vmax) - lx, X = V => mg.l + (Math.log(V) - lx) / wx * (W - mg.l - mg.r);
+  const Y = p => { const f = log ? Math.log(p / pmin) / Math.log(pmax / pmin) : (p - pmin) / (pmax - pmin); return H - mg.b - f * (H - mg.t - mg.b); };
+  sc = {vw, W, H, mg, pmax, pmin, log, Vat: x => Math.exp(lx + (x - mg.l) / (W - mg.l - mg.r) * wx), Pat: y => { const f = (H - mg.b - y) / (H - mg.t - mg.b); return log ? pmin * (pmax / pmin) ** f : pmin + f * (pmax - pmin); }, X, Y};
+  let o = `<defs><clipPath id="cp"><rect x="${mg.l}" y="${mg.t}" width="${W - mg.l - mg.r}" height="${H - mg.t - mg.b}"/></clipPath></defs>`, top = '';
+  // axes
+  let xt = ticksLog(Vmin * 1e3, Vmax * 1e3); if (xt.length * 44 > W - 60) xt = xt.filter(x => /^[15]/.test(x.toExponential())); if (xt.length * 44 > W - 60) xt = xt.filter(x => x.toExponential()[0] === '1');
+  let yt = log ? ticksLog(pmin, pmax) : ticksLin(pmin, pmax, 7); if (yt.length > 12) yt = yt.filter(x => x.toExponential()[0] === '1');
+  o += xt.map(x => EL('line', {x1: X(x / 1e3), x2: X(x / 1e3), y1: mg.t, y2: H - mg.b, stroke: 'var(--line)', 'stroke-width': .6}) + EL('text', {x: X(x / 1e3), y: H - mg.b + 18, 'text-anchor': 'middle'}, x)).join('');
+  o += yt.map(y => EL('line', {x1: mg.l, x2: W - mg.r, y1: Y(y), y2: Y(y), stroke: y === 0 && pmin < 0 ? 'var(--soft)' : 'var(--line)', 'stroke-width': y === 0 && pmin < 0 ? 1.2 : .6}) + EL('text', {x: mg.l - 8, y: Y(y) + 4.5, 'text-anchor': 'end'}, String(y).replace('-', '−'))).join('');
+  o += EL('text', {x: (W + mg.l) / 2, y: H - 8, 'text-anchor': 'middle'}, 'Molar volume <tspan font-style="italic">V</tspan> in L/mol (logarithmic)');
+  o += EL('text', {x: 14, y: (H - mg.b) / 2, 'text-anchor': 'middle', transform: `rotate(-90 14 ${(H - mg.b) / 2})`}, 'Pressure <tspan font-style="italic">p</tspan> in bar');
+  o += '<g clip-path="url(#cp)">';
+  const path = pts => 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L');
+  // two-phase region
+  if (S.dome) {
+    const L = [], V = [];
+    for (let i = 0; i <= 60; i++) { const s = pVap(m, m.Tc * (.4 + .5999 * (1 - (1 - i / 60)**3))); if (s && s.P > (log ? pmin * .2 : 0)) { L.push([X(s.VL), Y(s.P)]); V.push([X(s.VV), Y(s.P)]); } }
+    const c = [X(.307401 * u), Y(m.Pc)], d = path([...L, c, ...V.reverse()]);
+    o += EL('path', {d: d + 'Z', fill: 'var(--dome)'}) + EL('path', {d, fill: 'none', stroke: 'var(--cold)', 'stroke-width': 1, opacity: .6});
+  }
+  // isotherms
+  const Ts = [...new Set([...S.fam.map(tOf), T])].sort((a, c) => a - c), boxes = [];
+  const seg = (t, a, c) => { const n = 260, q = []; for (let i = 0; i <= n; i++) { const V = a * (c / a) ** (i / n), p = pOf(m, t, V); q.push([X(V), Y(log ? Math.max(p, pmin * 1e-3) : Math.max(pmin - 3 * (pmax - pmin), Math.min(p, pmax + 3 * (pmax - pmin))))]); } return path(q); };
+  const label = (t, V, p, on) => { const x = X(V), y = Y(p), w = 58; if (x < mg.l + 28 || x > W - mg.r - 28 || y < mg.t + 20 || y > H - mg.b - 4 || boxes.some(q => Math.abs(q[0] - x) < w && Math.abs(q[1] - y) < 16)) return false; boxes.push([x, y]);
+    top += EL('text', {x, y: y - 5, 'text-anchor': 'middle', class: 'halo', 'font-weight': on ? 600 : 400, style: `fill:${kOf(t)}`}, raw(t) + ' K'); return true; };
+  const order = [...Ts.filter(t => t !== T), T];
+  for (const t of order) {
+    const on = t === T, s = pVap(m, t), a = {fill: 'none', stroke: kOf(t), 'stroke-width': on ? 3 : t === m.Tc ? 2.2 : 1.4, 'stroke-linejoin': 'round'};
+    if (s) {
+      o += EL('path', {...a, d: seg(t, m.b * 1.005, s.VL)}) + EL('path', {...a, d: seg(t, s.VV, Math.max(Vmax, s.VV * 1.01))}) + EL('path', {...a, d: path([[X(s.VL), Y(s.P)], [X(s.VV), Y(s.P)]])});
+      if (on || S.loops) o += EL('path', {...a, 'stroke-width': on ? 2 : 1.2, 'stroke-dasharray': '5 4', d: seg(t, s.VL, s.VV)});
+    } else o += EL('path', {...a, d: seg(t, m.b * 1.005, Math.max(Vmax, 2 * m.b))});
+  }
+  o += '</g>';
+  for (const t of [...order].reverse()) {
+    const s = pVap(m, t);
+    const cand = s ? [.8, .62, .45, .3].map(f => s.VL * (s.VV / s.VL) ** f) : [.62, .5, .8, 1.1, .42, .36, 1.6, .3, .25].map(v => v * u);
+    for (let i = 1; i < 24; i++) cand.push(Vmin * (Vmax / Vmin) ** (i / 24)); // anywhere in view, once the plot is moved
+    for (const V of cand) if (V > m.b * 1.005 && label(t, V, s && V > s.VL && V < s.VV ? s.P : pOf(m, t, V), t === T)) break;
+  }
+  // critical point
+  o += '<g clip-path="url(#cp)">' + EL('circle', {cx: X(.307401 * u), cy: Y(m.Pc), r: 4, fill: 'var(--ink)'});
+  // chosen pressure
+  const yp = Y(P), x2 = W - mg.r, yg = Math.max(mg.t + 13, Math.min(H - mg.b - 13, yp)); // tag stays in reach
+  o += EL('line', {x1: mg.l, x2, y1: yp, y2: yp, stroke: 'var(--ink)', 'stroke-width': 1.2});
+  const mk = res.s.map(s => { const x = X(s.V);
+    return s.v === 'Unstable' ? EL('path', {d: `M${x - 6} ${yp - 6}l12 12m0 -12l-12 12`, stroke: 'var(--ink)', 'stroke-width': 2.4})
+      : EL('circle', {cx: x, cy: yp, r: s.v === 'Metastable' ? 6 : 7.5, fill: s.v === 'Metastable' ? 'var(--bg)' : 'var(--ink)', stroke: s.v === 'Metastable' ? 'var(--ink)' : 'var(--bg)', 'stroke-width': 2.2}); }).join('');
+  o += top + mk + `</g><g id="grip" style="cursor:ns-resize;touch-action:none"><rect x="${x2 - 92}" y="${yg - 22}" width="92" height="44" fill="transparent"/><rect x="${x2 - 88}" y="${yg - 13}" width="88" height="26" rx="4" fill="var(--ink)"/><text x="${x2 - 44}" y="${yg + 5}" text-anchor="middle" style="fill:var(--bg)">${yg === yp ? '' : yp < yg ? '↑ ' : '↓ '}${raw(P, 4)} bar</text></g>`;
+  el.innerHTML = o;
+}
+
+/* ---------- cubic ---------- */
+function drawG() {
+  const el = $('gz'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const z = res.s.map(s => s.z), zmax = Math.max(1.2, z[z.length - 1] * 1.15);
+  let ym = 0; if (z.length > 1) for (let i = 0; i <= 200; i++) ym = Math.max(ym, Math.abs(g(m, z[0] + (z[2] - z[0]) * i / 200, T, S.P)));
+  ym = Math.max(ym * 1.9, z.length > 1 ? 1e-7 : .12);
+  const l = 58, X = v => l + v / zmax * (W - l - 12), Y = v => (H - 40) / 2 + 6 - v / ym * ((H - 40) / 2 - 6);
+  let d = ''; for (let i = 0; i <= 400; i++) { const v = zmax * i / 400; d += (i ? 'L' : 'M') + X(v).toFixed(1) + ' ' + Y(Math.max(-3 * ym, Math.min(3 * ym, g(m, v, T, S.P)))).toFixed(1); }
+  let o = `<defs><clipPath id="cg"><rect x="${l}" y="0" width="${W - l}" height="${H - 34}"/></clipPath></defs>`;
+  for (const t of ticksLin(-ym, ym, 5)) if (Math.abs(Y(t) - (H - 34)) > 6) o += EL('line', {x1: l, x2: W - 12, y1: Y(t), y2: Y(t), stroke: Math.abs(t) < ym * 1e-6 ? 'var(--ink)' : 'var(--line)', 'stroke-width': Math.abs(t) < ym * 1e-6 ? 1.2 : .7}) + EL('text', {x: l - 6, y: Y(t) + 4, 'text-anchor': 'end'}, Math.abs(t) < ym * 1e-6 ? '0' : Math.abs(t) < 1e-3 ? t.toExponential(0).replace(/-/g, '−') : raw(t, 2).replace('-', '−'));
+  for (const t of ticksLin(0, zmax, 6)) o += EL('text', {x: X(t), y: H - 21, 'text-anchor': 'middle'}, raw(t, 3));
+  o += EL('text', {x: (W + l) / 2, y: H - 4, 'text-anchor': 'middle'}, 'Compressibility <tspan font-style="italic">z</tspan>') + EL('text', {x: l + 6, y: 16, class: 'halo', style: 'stroke:var(--dome);font-style:italic'}, 'g(z)');
+  o += EL('path', {d, fill: 'none', stroke: kOf(T), 'stroke-width': 2.4, 'clip-path': 'url(#cg)'});
+  res.s.forEach(s => { const x = X(s.z), y = Y(0); o += s.v === 'Unstable' ? EL('path', {d: `M${x - 6} ${y - 6}l12 12m0 -12l-12 12`, stroke: 'var(--ink)', 'stroke-width': 2.4}) : EL('circle', {cx: x, cy: y, r: 6.5, fill: s.v === 'Metastable' ? 'var(--bg)' : 'var(--ink)', stroke: s.v === 'Metastable' ? 'var(--ink)' : 'var(--dome)', 'stroke-width': 2.2}); });
+  el.innerHTML = o;
+}
+
+/* ---------- kappa against omega ---------- */
+function drawK() {
+  const el = $('kw'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const f = w => 0.37464 + 1.54226 * w - 0.26992 * w**2, w0 = Math.min(-.27, m.omega - .05), w1 = Math.max(.62, m.omega + .05), k0 = Math.min(0, f(w0)), k1 = f(w1) * 1.06;
+  const X = w => 44 + (w - w0) / (w1 - w0) * (W - 56), Y = k => H - 42 - (k - k0) / (k1 - k0) * (H - 52);
+  let o = ticksLin(k0, k1, 5).map(k => EL('line', {x1: 44, x2: W - 12, y1: Y(k), y2: Y(k), stroke: 'var(--line)', 'stroke-width': .7}) + EL('text', {x: 38, y: Y(k) + 4, 'text-anchor': 'end'}, raw(k, 2).replace('-', '−'))).join('')
+    + ticksLin(w0, w1, 6).map(w => EL('text', {x: X(w), y: H - 23, 'text-anchor': 'middle'}, raw(w, 2).replace('-', '−'))).join('')
+    + EL('text', {x: (W + 32) / 2, y: H - 5, 'text-anchor': 'middle'}, 'Acentric factor <tspan font-style="italic">ω</tspan>') + EL('text', {x: 50, y: 14, style: 'font-style:italic'}, 'κ');
+  let d = ''; for (let i = 0; i <= 60; i++) { const w = w0 + (w1 - w0) * i / 60; d += (i ? 'L' : 'M') + X(w).toFixed(1) + ' ' + Y(f(w)).toFixed(1); }
+  o += EL('path', {d, fill: 'none', stroke: 'var(--cold)', 'stroke-width': 2});
+  o += all.map(x => EL('circle', {cx: X(x[3]), cy: Y(f(x[3])), r: 4, fill: 'var(--bg)', stroke: 'var(--cold)', 'stroke-width': 1.6}, `<title>${x[0]}: ω = ${x[3]}, κ = ${f(x[3]).toFixed(4)}</title>`)).join('');
+  const used = [X(m.omega)], tag = (t, w, b) => EL('text', {x: X(w) + 9, y: Y(f(w)) + 17, class: 'halo', 'font-weight': b ? 600 : 400}, t);
+  for (const n of ['Hydrogen', 'Oxygen', 'Carbon dioxide', 'n-Octane']) { const x = all.find(q => q[0].startsWith(n)); if (used.every(u => Math.abs(u - X(x[3])) > 85) && X(x[3]) < W - 70) { used.push(X(x[3])); o += tag(n, x[3]); } }
+  const xm = X(m.omega), ym = Y(m.kappa);
+  o += EL('path', {d: `M${xm} ${H - 42}V${ym}H44`, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1, 'stroke-dasharray': '4 4'}) + EL('circle', {cx: xm, cy: ym, r: 7, fill: 'var(--ink)', stroke: 'var(--bg)', 'stroke-width': 2});
+  o += EL('text', {x: xm > W * .6 ? xm - 12 : xm + 11, y: ym + (xm > W * .6 ? -8 : 18), 'text-anchor': xm > W * .6 ? 'end' : 'start', class: 'halo', 'font-weight': 600}, name());
+  el.innerHTML = o;
+}
+
+/* ---------- text and table ---------- */
+const ROWS = [
+ ['Compressibility factor <i>z</i>', '', s => s.z],
+ ['Molar volume <i>V</i>', 'L/mol', s => s.V * 1e3],
+ ['Molar density <i>ρ</i>', 'mol/m³', s => s.rho],
+ ['Mass density', 'kg/m³', s => s.rho * m.M / 1e3],
+ ['Fugacity coefficient <i>φ</i>', '', s => s.phi],
+ ['Fugacity <i>f</i>', 'bar', s => s.f],
+ ['Molar Gibbs energy above stable state', 'J/mol', s => { const d = RJ * T * Math.log(s.f / Math.min(...res.s.filter(q => q.v !== 'Unstable').map(q => q.f))); return Math.abs(d) < 1e-6 * RJ * T ? 0 : d; }],
+ ['Enthalpy departure <i>H</i> − <i>H</i><sup>IG</sup>', 'J/mol', s => s.dH],
+ ['Entropy departure <i>S</i> − <i>S</i><sup>IG</sup>', 'J mol⁻¹ K⁻¹', s => s.dS],
+ ['Density as gas at STP', 'v(STP)/v', s => s.rho * 22.4 / 1e3]];
+function text() {
+  const {s, sat} = res, P = S.P, st = s.find(q => q.v === 'Stable'), n = s.length;
+  const K = x => fmt(x);
+  let h, t;
+  if (n === 3 && !st) { h = 'Liquid and vapour coexist'; t = `Both outer roots have the same fugacity, ${K(s[0].f)} bar, so ${fmt(P)} bar is the vapour pressure at ${raw(T)} K.`; }
+  else if (n === 3) { const o = s.find(q => q.v === 'Metastable'); h = st.phase + ' is stable';
+    t = `Its fugacity, ${K(st.f)} bar, is lower than the ${K(o.f)} bar of the ${o.phase.toLowerCase()} root, which is metastable. The pressure is ${P > sat.P ? 'above' : 'below'} the vapour pressure of ${fmt(sat.P)} bar.`; }
+  else { h = {'Critical point': 'Critical point', Gas: 'Gas, one solution', Fluid: 'Fluid, one solution', 'Supercritical fluid': 'Supercritical fluid'}[s[0].phase] || s[0].phase + ' is stable';
+    t = sat ? `Only one real root exists here. The pressure is ${P > sat.P ? 'above' : 'below'} the vapour pressure of ${fmt(sat.P)} bar, and outside the range where the equation has three roots.`
+      : s[0].phase === 'Critical point' ? 'Liquid and vapour become identical: the three roots merge into one, and the isotherm has a horizontal inflection.'
+      : `At ${T === m.Tc ? '' : 'temperatures above '}the critical temperature the equation has one real solution at every pressure, so there is no phase change.`; }
+  $('vh').textContent = h; $('vt').innerHTML = t;
+  $('cv').innerHTML = (S.mol === 'own' ? '' : `<span><i>T</i><sub>c</sub> = ${m.Tc} K</span><span><i>p</i><sub>c</sub> = ${m.Pc} bar</span><span><i>ω</i> = ${m.omega}</span><span><i>M</i> = ${m.M} g/mol</span>`) + `<span><i>κ</i> = ${fmt(m.kappa)}</span>` + (name() === 'Hydrogen' ? '<span style="white-space:normal">Quantum effects: rely on this equation only well above <i>T</i><sub>c</sub>, for example at room temperature.</span>' : '');
+  $('par').innerHTML = `For ${name()} at ${raw(T)} K:<br><i>a</i> = ${fmt(m.a * 1e6)} bar L²/mol²<br><i>b</i> = ${fmt(m.b * 1e3)} L/mol<br><i>α</i> = ${fmt(alpha(m, T))}`;
+  const [Av, Bv] = AB(m, T, P);
+  $('abv').innerHTML = `Here <i>A</i> = ${fmt(Av)} and <i>B</i> = ${fmt(Bv)}.`;
+  $('kap').innerHTML = `For ${name()}, <i>ω</i> = ${String(m.omega).replace('-', '−')} gives <i>κ</i> = ${fmt(m.kappa)}. ` + (m.kappa > 0 ? `At ${raw(T)} K that makes <i>α</i> = ${fmt(alpha(m, T))}.` : 'A negative <i>κ</i> would make the attraction grow with temperature, which is not physical.');
+  $('ti').innerHTML = `${(T - 273.15).toFixed(1).replace('-', '−')} °C, <i>T</i><sub>r</sub> = ${(T / m.Tc).toFixed(3)}`;
+  $('pi').innerHTML = `<i>p</i><sub>r</sub> = ${fmt(P / m.Pc, 3)}` + (sat ? `, <i>p</i><sub>vap</sub> = ${fmt(sat.P)} bar` : ', no vapour pressure');
+  $('sat').disabled = !sat; $('sat').style.opacity = sat ? 1 : .45;
+  $('sh').innerHTML = `${name()} at ${raw(T)} K and ${raw(P, 4)} bar: ${n === 1 ? 'one solution' : 'three solutions'}`;
+  const cl = q => q.v === 'Stable' || q.v === 'Coexisting' ? ' class="s"' : '';
+  $('tab').innerHTML = `<thead><tr><th scope="col">Property</th>${s.map(q => `<th scope="col"${cl(q)}>${q.phase}<small>${q.v}</small></th>`).join('')}</tr></thead><tbody>` + ROWS.map(r => `<tr><th scope="row">${r[0]}${r[1] ? ` <span class="unit">(${r[1]})</span>` : ''}</th>${s.map(q => `<td${cl(q)}>${fmt(r[2](q))}</td>`).join('')}</tr>`).join('') + '</tbody>';
+  $('note').innerHTML = `An ideal gas at the same conditions has <i>V</i> = ${fmt(R * T / P * 1e3)} L/mol, or ${fmt(P / R / T * 22.4 / 1e3)} v(STP)/v. IG marks the ideal gas at the same <i>T</i> and <i>p</i>.`;
+  const Ts = [...new Set(S.fam.map(tOf))].sort((a, c) => a - c);
+  $('fam').innerHTML = Ts.map(t => `<div class="chip${t === T ? ' on' : ''}" style="--k:${kOf(t)}"><button data-t="${t}" aria-pressed="${t === T}">${t === m.Tc ? '<i>T</i><sub>c</sub> ' : ''}${raw(t)} K</button>${t === m.Tc ? '' : `<button data-x="${t}" aria-label="Remove ${raw(t)} K">×</button>`}</div>`).join('');
+  $('keep').disabled = Ts.includes(T); $('keep').style.opacity = Ts.includes(T) ? .45 : 1;
+  const act = document.activeElement;
+  if (act !== $('tn')) $('tn').value = raw(T); if (act !== $('pn')) $('pn').value = raw(P);
+  $('tr').max = Math.max(2.5, 320 / m.Tc); $('tr').value = T / m.Tc; $('pr').value = Math.log10(P / m.Pc);
+}
+$('key').innerHTML = [['<circle cx="9" cy="9" r="7" fill="var(--ink)"/>', 'stable'], ['<circle cx="9" cy="9" r="6" fill="none" stroke="var(--ink)" stroke-width="2.2"/>', 'metastable'], ['<path d="M3 3l12 12m0-12l-12 12" stroke="var(--ink)" stroke-width="2.4"/>', 'unstable'], ['<path d="M0 9h18" stroke="var(--cold)" stroke-width="2" stroke-dasharray="5 3"/>', 'EOS loop between the saturated states']].map(k => `<span style="display:flex;gap:7px;align-items:center"><svg width="18" height="18" aria-hidden="true">${k[0]}</svg>${k[1]}</span>`).join('') + '<span>Drag the plot to move it. Click it, or drag the pressure tag, to set <i>p</i>.</span>';
+
+function update() { calc(); text(); drawPV(); drawG(); drawK(); }
+let raf = 0; const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); };
+const setT = t => { t = Math.max(.4 * m.Tc, Math.min(Math.max(8 * m.Tc, 1000), t)); S.tr = Math.abs(t - m.Tc) < .05 ? 1 : t / m.Tc; go(); };
+const setP = p => { S.P = Math.max(1e-6 * m.Pc, Math.min(50 * m.Pc, p)); go(); };
+
+/* ---------- events ---------- */
+$('mol').onchange = e => { const pr = S.P / m.Pc; if (e.target.value === 'own' && S.mol !== 'own') S.own = [m.Tc, m.Pc, m.omega, m.M]; S.mol = e.target.value; S.P = 1; calc(); tidy(); S.P = +(pr * m.Pc).toPrecision(3); syncOwn(); go(); };
+function syncOwn() { $('mol').value = S.mol; $('own').hidden = S.mol !== 'own'; ['oT', 'oP', 'oW', 'oM'].forEach((k, i) => $(k).value = S.own[i]); $('yax').value = S.ax; $('loops').checked = S.loops; $('dome').checked = S.dome; }
+['oT', 'oP', 'oW', 'oM'].forEach((k, i) => $(k).onchange = e => { const v = parse(e.target.value), [a, c] = [[20, 1500], [2, 300], [-.4, 1.2], [1, 1000]][i]; if (v != null && v >= a && v <= c) { const pr = S.P / m.Pc; S.own[i] = v; if (i === 1) S.P = +(pr * v).toPrecision(3); } e.target.value = S.own[i]; go(); });
+$('tr').oninput = e => setT(Math.max(1, Math.round(e.target.value * m.Tc)));
+$('pr').oninput = e => setP(+(m.Pc * 10 ** e.target.value).toPrecision(3));
+for (const [id, f] of [['tn', setT], ['pn', setP]]) { $(id).onchange = e => { const v = parse(e.target.value); e.target.blur(); if (v > 0) f(v); else go(); }; $(id).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; }
+$('sat').onclick = () => res.sat && setP(res.sat.P);
+$('keep').onclick = () => { S.fam.push(S.tr); go(); };
+$('fam').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { S.fam = S.fam.filter(r => tOf(r) !== +b.dataset.x); go(); } else setT(+b.dataset.t); };
+$('yax').onchange = e => { S.ax = e.target.value; S.view = null; go(); };
+for (const k of ['loops', 'dome']) $(k).onchange = e => { S[k] = e.target.checked; go(); };
+$('copy').onclick = async () => { const tx = [...$('tab').rows].map(r => [...r.cells].map(c => c.innerHTML.replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<small>/g, ' ').replace(/<[^>]+>/g, '').replace(/−/g, '-')).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText($('sh').textContent + '\n' + tx); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy was blocked'; } setTimeout(() => $('copy').textContent = 'Copy table', 1600); };
+const pv = $('pv'), at = e => { const r = pv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const toP = y => { const p = sc.Pat(Math.max(sc.mg.t, Math.min(sc.H - sc.mg.b - 1, y))); setP(+p.toPrecision(3)); };
+// Move the view by a fraction of its width and height; the spans stay the same
+function move(v, fx, fy) {
+  const wx = v[1] - v[0], wy = v[3] - v[2], [a, c] = S.ax === 'log' ? [Math.min(v[2], Math.log(1e-4)), Math.log(50)] : [-20, 50];
+  const x0 = Math.max(Math.log(.03), Math.min(Math.log(500), v[0] + fx * wx)), y0 = Math.max(a, Math.min(c, v[2] + fy * wy));
+  S.view = [x0, x0 + wx, y0, y0 + wy]; go();
+}
+let drag = null; // {grip} moves the pressure, otherwise the view
+pv.addEventListener('pointerdown', e => { if (e.button) return; const [x, y] = at(e); drag = {grip: !!e.target.closest('#grip'), x, y, v: sc.vw, on: false}; pv.setPointerCapture(e.pointerId); $('tip').style.display = 'none'; });
+pv.addEventListener('pointermove', e => { if (!drag) return; const [x, y] = at(e);
+  if (!drag.on && Math.hypot(x - drag.x, y - drag.y) < 5) return;
+  drag.on = true; if (drag.grip) return toP(y);
+  pv.classList.add('move'); const {W, H, mg} = sc; move(drag.v, (drag.x - x) / (W - mg.l - mg.r), (y - drag.y) / (H - mg.t - mg.b)); });
+pv.addEventListener('pointerup', e => { const [x, y] = at(e); if (drag && !drag.on && !drag.grip && x > sc.mg.l && y < sc.H - sc.mg.b) toP(y); drag = null; pv.classList.remove('move'); });
+pv.addEventListener('pointercancel', () => { drag = null; pv.classList.remove('move'); });
+pv.addEventListener('keydown', e => { const k = {ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1]}[e.key]; if (k) { e.preventDefault(); move(sc.vw, ...k); } });
+$('home').onclick = () => { S.view = null; go(); };
+pv.addEventListener('pointermove', e => { const [x, y] = at(e), tip = $('tip'); if (drag || e.pointerType === 'touch' || x < sc.mg.l || x > sc.W - sc.mg.r || y < sc.mg.t || y > sc.H - sc.mg.b) { tip.style.display = 'none'; return; }
+  const V = sc.Vat(x); let best = null; for (const t of new Set([...S.fam.map(tOf), T])) { const s = pVap(m, t), p = s && V > s.VL && V < s.VV ? s.P : pOf(m, t, V), d = Math.abs(sc.Y(Math.max(p, 1e-9)) - y); if (d < 22 && (!best || d < best.d)) best = {t, d, p}; }
+  tip.innerHTML = `<i>V</i> = ${fmt(V * 1e3, 3)} L/mol<br>` + (best ? `<i>p</i> = ${fmt(best.p, 3)} bar on ${raw(best.t)} K` : `<i>p</i> = ${fmt(sc.Pat(y), 3)} bar`);
+  tip.style.display = 'block'; tip.style.left = Math.min(x + 14, sc.W - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + 'px'; });
+pv.addEventListener('pointerleave', () => $('tip').style.display = 'none');
+
+function start(d) { const old = d && d.fam && (d.mol === 'own' || all.some(x => x[0] === d.mol)); if (old) S = {...S, ...d}; calc(); if (!old) { tidy(); calc(); } syncOwn(); update(); const ro = new ResizeObserver(() => { drawPV(); drawG(); drawK(); }); ro.observe(pv); ro.observe($('kw')); ro.observe($('gz')); }
+start();
+}
+</script>
+</body>
+</html>
